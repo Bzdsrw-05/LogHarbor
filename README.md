@@ -1,3 +1,65 @@
 # LogHarbor
 
-LogHarbor is a MoonBit library for importing, converting and reconciling amateur-radio logs using ADIF 3.1.8. Local development checkout.
+LogHarbor 是面向业余无线电通联日志的 MoonBit 交换库。它通过同一套数据模型处理 ADIF 3.1.8 的 ADI 和 ADX 文件，可嵌入现有工具，也可通过 Node 命令行离线运行。
+
+- ADI 支持按块读入，解析后的完整记录可直接交给调用者。ADX 读写保留国际字符、用户字段以及应用字段的两个原始名称。
+- 官方字段目录用于类型、枚举、导入兼容性和记录上下文检查。字段级问题附带记录索引和源行号。
+- 互转前检查字符与标识是否可在目标格式表示。对有损文本转换，需要调用方显式选择政策，输出报告列出变动。
+- 日志对比和合并保留原记录及字段来源。出现多个匹配候选或字段冲突时，默认留待复核。
+- 档案筛选可按日期、模式、波段和台站生成子集，先预览索引和字段移除统计，再保存清理后的副本。
+
+## 本地运行
+
+需要 MoonBit 和 Node.js。已验证 Moon CLI 0.1.20261021 / moonc 0.10.17。
+
+```sh
+moon update
+moon build host --target js --release
+node scripts/logharbor.mjs inspect examples/field-log.adi
+node scripts/logharbor.mjs validate examples/club-log.adx
+node scripts/logharbor.mjs convert examples/field-log.adi _build/migrated.adx
+node scripts/logharbor.mjs compare examples/field-log.adi examples/club-log.adx
+node scripts/logharbor.mjs merge examples/field-log.adi examples/club-log.adx _build/merged.adx --report _build/merge.json
+node scripts/logharbor.mjs scan examples/field-log.adi --band 20m --chunk 31
+node scripts/logharbor.mjs stream-export examples/field-log.adi _build/band20.adi --band 20m
+node scripts/logharbor.mjs archive examples/club-log.adx --preview --drop NOTES_INTL --group band
+```
+
+命令按扩展名识别格式，接受 `.adi`、`.adif`、`.adx`。输出路径须为新文件。JSON 报告的记录序号从 0 开始，源行号从 1 开始。示例的合并结果为 4 条记录，包含一对未自动消解的 `RST_SENT` 冲突。
+
+`convert` 的 `exact` 是默认政策。`--policy ascii` 允许保留原文本的 ASCII 兼容表示，`--policy companions` 还允许以已有 ASCII 字段替代相应的国际字段，并在输出报告记录替换。标准或扩展字段中无法表示的数据会报出位置。ADI 应用字段存在多个可解释的下划线时，使用 `--program PROGRAMID` 明确所属程序。ADX 应用字段的两段名称无法在 ADI 中唯一复原时，默认拒绝转换。显式使用 `--allow-flat-app` 可选择拼接并报告原始名称。单独运行 `validate INPUT --export` 可定位导入可读但本版标准不允许新导出的值。
+
+## 库入口
+
+| 包 | 入口 |
+| --- | --- |
+| `model` | 带位置的 ADIF 文档与统一字段查找 |
+| `adi` | `parse`、`write`、`Decoder::feed` 与 `Decoder::finish` |
+| `adx` | `parse_file`、`write_file`，保留位置化应用标识 |
+| `catalog` | `validate`、`band_for_frequency`、`known_field` |
+| `exchange` | `adi_to_adx`、`adx_to_adi`、`project_adi` |
+| `reconcile` | `analyze`、`merge`、时间容差与冲突政策 |
+| `ledger` | `merge_files`，处理 USERDEF 编号与应用字段来源 |
+| `stream` | `scan_adi`、`export_adi`，通过读写回调分块处理 |
+| `curate` | `select`，档案筛选、字段脱敏与来源索引 |
+| `host` | Node 薄适配层调用的 JavaScript 导出 |
+
+## 验证
+
+```sh
+moon fmt --check
+moon test --target wasm
+moon test --target wasm-gc
+moon test --target js
+moon build host --target js --release
+python -m pip install lxml==6.1.1 adif-io==0.6.1
+python tools/verify_standard.py --adi-oracle
+python tools/count_runtime.py
+python tools/check_consumer.py
+```
+
+`verify_standard.py` 将官方 3.1.8 样例和两个 XSD 下载到 `_build`，核对固定 SHA-256。它用 libxml2 独立读取 ADX，逐记录对照字段值，并再次校验本项目的输出。还会复现跨格式迁移、Unicode 降级阻断、保留冲突的合并及分块输出失败回滚。另用 adif-io 0.6.1 对照 ADI 的非空字段值。运行不需要无线设备、在线电台服务或真实个人日志。
+
+[标准行为与测试](docs/CONFORMANCE.md) · [生态和来源](docs/PROVENANCE.md) · [技术设计](docs/DESIGN.md)
+
+项目代码采用 Apache-2.0。第三方组件与标准数据来源见来源说明。
