@@ -60,8 +60,9 @@ fn Pipeline::process_event(self : Pipeline, event : @adi.Event) -> Unit raise {
       }
     }
     @adi.Record(record) => {
-      let selected = self.selection.includes(record)
-      self.audit.observe(record, selected)
+      let band = record_band(record)
+      let selected = self.selection.matches_record(record, band)
+      self.audit.observe(record, band, selected)
       if selected && self.writer is Some(writer) {
         writer.append(@adi.write_record(record))
       }

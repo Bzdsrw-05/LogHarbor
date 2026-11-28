@@ -71,7 +71,7 @@ fn TestSink::stage(self : TestSink) -> @stream.Stage {
 }
 
 ///|
-test "stream observes chunk boundaries, bounded stats and one-based diagnostics" {
+test "stream observes chunk boundaries, bounded stats and diagnostic positions" {
   let source = chunks([
     b"Log\r\n<PROGRAMID:3>PI", b"L<EOH>\r\n<CALL:3>aa1<BAND:3>20M<MODE:2>CW<QSO_DATE:8>20240229<EOR>\r",
     b"\n<CALL:3>bb2<BAND:3>40M<MODE:3>SSB<QSO_DATE:8>20230229<EOR>\r\n", b"<CALL:3>AA1<MODE:2>CW<QSO_DATE:8>20200301<EOR>\r\n",
@@ -104,8 +104,8 @@ test "stream observes chunk boundaries, bounded stats and one-based diagnostics"
   assert_eq(report.selected.first_date, @stream.Date::parse("20240229"))
   assert_eq(report.selected.last_date, @stream.Date::parse("20240229"))
   assert_eq(report.diagnostics, [
-    { kind: @stream.InvalidDate, record: 2L, line: 4, },
-    { kind: @stream.MissingCall, record: 4L, line: 6, },
+    { kind: @stream.InvalidDate, record: 1L, line: 4, },
+    { kind: @stream.MissingCall, record: 3L, line: 6, },
   ])
   assert_eq(report.omitted_diagnostics, 1L)
 }
@@ -120,6 +120,37 @@ test "selection also works on mixed-case fields assembled by library callers" {
       { name: "Call", value: "ABC", type_code: None, line: 1, },
       { name: "band", value: "20M", type_code: None, line: 1, },
     ]),
+  )
+}
+
+///|
+test "band filtering and tallies infer a missing band from transmit frequency" {
+  let data = [
+    b"<CALL:5>K1ABC<FREQ:6>14.074<EOR>\n", b"<CALL:5>K1DEF<BAND:3>40m<FREQ:6>14.074<EOR>\n",
+    b"<CALL:5>K1GHI<FREQ:3>bad<EOR>",
+  ]
+  let selection = @stream.Selection::all().with_band("20m")
+  let report = @stream.scan_adi(chunks(data), selection~)
+  assert_eq(report.input.bands.values, [("20M", 1L), ("40M", 1L)])
+  assert_eq(report.input.bands.missing, 1L)
+  assert_eq(report.selected.records, 1L)
+  assert_eq(report.selected.bands.values, [("20M", 1L)])
+  assert_eq(report.diagnostics[0], {
+    kind: @stream.MissingDate,
+    record: 0L,
+    line: 1,
+  })
+  assert_eq(report.diagnostics[1], {
+    kind: @stream.MissingDate,
+    record: 1L,
+    line: 2,
+  })
+  let raw_field_filter = @stream.Selection::new([
+    [@stream.Equals("BAND", "20m")],
+  ])
+  assert_eq(
+    @stream.scan_adi(chunks(data), selection=raw_field_filter).selected.records,
+    0L,
   )
 }
 

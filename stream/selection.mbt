@@ -13,11 +13,12 @@ pub(all) enum Condition {
 /// OR between groups, AND within a group.
 pub struct Selection {
   groups : Array[Array[Condition]]
+  required_band : String?
 }
 
 ///|
 pub fn Selection::all() -> Selection {
-  { groups: [], }
+  { groups: [], required_band: None, }
 }
 
 ///|
@@ -104,7 +105,7 @@ pub fn Selection::new(
     }
     prepared.push(conditions)
   }
-  { groups: prepared, }
+  { groups: prepared, required_band: None, }
 }
 
 ///|
@@ -150,11 +151,47 @@ fn group_matches(
 }
 
 ///|
+fn record_band(record : Array[@model.Field]) -> String? {
+  if nonempty_field(record, "BAND") is Some(explicit) {
+    Some(explicit)
+  } else if nonempty_field(record, "FREQ") is Some(frequency) {
+    @catalog.band_for_frequency(frequency)
+  } else {
+    None
+  }
+}
+
+///|
+/// Require an ADIF band in addition to this selection. When BAND is empty or
+/// absent, infer it from the transmit frequency FREQ.
+pub fn Selection::with_band(self : Selection, band : String) -> Selection {
+  { ..self, required_band: Some(@model.canonical_name(band)), }
+}
+
+///|
 /// Evaluate the selection using case-insensitive ADI field names.
 pub fn Selection::includes(
   self : Selection,
   record : Array[@model.Field],
 ) -> Bool {
+  let band = if self.required_band is Some(_) {
+    record_band(record)
+  } else {
+    None
+  }
+  self.matches_record(record, band)
+}
+
+///|
+fn Selection::matches_record(
+  self : Selection,
+  record : Array[@model.Field],
+  band : String?,
+) -> Bool {
+  if self.required_band is Some(expected) &&
+    !(band is Some(actual) && ascii_case_match(actual, expected, false)) {
+    return false
+  }
   if self.groups.is_empty() {
     return true
   }

@@ -23,6 +23,7 @@ pub extend DiagnosticKind with Eq::{equal, not_equal}
 pub extend DiagnosticKind with @debug.Debug::{to_repr}
 
 ///|
+/// Source record index is zero-based; the source line is one-based.
 pub(all) struct Diagnostic {
   kind : DiagnosticKind
   record : Int64
@@ -151,11 +152,12 @@ fn Statistics::observe(
   self : Statistics,
   record : Array[@model.Field],
   date : Date?,
+  band : String?,
   limits : AuditLimits,
 ) -> Unit {
   self.records += 1L
   self.calls.add(nonempty_field(record, "CALL"), limits)
-  self.bands.add(nonempty_field(record, "BAND"), limits)
+  self.bands.add(band, limits)
   self.modes.add(nonempty_field(record, "MODE"), limits)
   if date is Some(value) {
     if !(self.first_date is Some(before) && before <= value) {
@@ -219,6 +221,7 @@ fn Audit::diagnose(self : Audit, kind : DiagnosticKind, line : Int32) -> Unit {
 fn Audit::observe(
   self : Audit,
   record : Array[@model.Field],
+  band : String?,
   selected : Bool,
 ) -> Unit {
   let mut found_call = false
@@ -234,10 +237,6 @@ fn Audit::observe(
     Some(field) => Date::parse(field.value)
     None => None
   }
-  self.input.observe(record, date, self.limits)
-  if selected {
-    self.selected.observe(record, date, self.limits)
-  }
   if !found_call {
     self.diagnose(MissingCall, record[0].line)
   }
@@ -247,6 +246,10 @@ fn Audit::observe(
       self.diagnose(MissingDate, field.line)
     Some(field) if date is None => self.diagnose(InvalidDate, field.line)
     _ => ()
+  }
+  self.input.observe(record, date, band, self.limits)
+  if selected {
+    self.selected.observe(record, date, band, self.limits)
   }
 }
 

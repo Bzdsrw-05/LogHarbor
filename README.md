@@ -25,7 +25,7 @@ node scripts/logharbor.mjs stream-export examples/field-log.adi _build/band20.ad
 node scripts/logharbor.mjs archive examples/club-log.adx --preview --drop NOTES_INTL --group band
 ```
 
-命令按扩展名识别格式，接受 `.adi`、`.adif`、`.adx`。输出路径须为新文件。JSON 报告的记录序号从 0 开始，源行号从 1 开始。示例的合并结果为 4 条记录，包含一对未自动消解的 `RST_SENT` 冲突。
+命令按扩展名识别格式，接受 `.adi`、`.adif`、`.adx`。输出路径须为新文件。JSON 报告的记录序号从 0 开始，源行号从 1 开始。按波段筛选时，缺少 `BAND` 的记录按发射频率 `FREQ` 推断波段，导出保留原字段。示例的合并结果为 4 条记录，包含一对未自动消解的 `RST_SENT` 冲突。
 
 `convert` 的 `exact` 是默认政策。`--policy ascii` 允许保留原文本的 ASCII 兼容表示，`--policy companions` 还允许以已有 ASCII 字段替代相应的国际字段，并在输出报告记录替换。标准或扩展字段中无法表示的数据会报出位置。ADI 应用字段存在多个可解释的下划线时，使用 `--program PROGRAMID` 明确所属程序。ADX 应用字段的两段名称无法在 ADI 中唯一复原时，默认拒绝转换。显式使用 `--allow-flat-app` 可选择拼接并报告原始名称。单独运行 `validate INPUT --export` 可定位导入可读但本版标准不允许新导出的值。
 

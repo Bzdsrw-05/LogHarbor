@@ -207,6 +207,20 @@ def check_streaming(path, directory):
     assert str(output["record_count"]) == result["selected"]["records"]
     assert all(any(f["name"] == "BAND" and f["value"].upper() == "20M" for f in row) for row in output["records"])
 
+    frequency_only = directory / "frequency-only.adi"
+    frequency_only.write_bytes(b"<CALL:5>K1ABC<FREQ:6>14.074<MODE:3>FT8<EOR>")
+    inferred = run_cli("scan", frequency_only, "--band", "20m", "--chunk", 7)
+    assert inferred["selected"]["records"] == "1"
+    assert inferred["input"]["bands"]["values"] == [{"value": "20M", "count": "1"}]
+    assert inferred["diagnostics"][0]["record"] == "0"
+    assert inferred["diagnostics"][0]["line"] == 1
+    selection = run_cli("archive", frequency_only, "--band", "20m", "--preview")
+    assert selection["selected_records"] == int(inferred["selected"]["records"])
+    inferred_output = directory / "inferred-export.adi"
+    run_cli("stream-export", frequency_only, inferred_output, "--band", "20m")
+    assert b"<FREQ:6>14.074" in inferred_output.read_bytes()
+    assert b"<BAND:" not in inferred_output.read_bytes()
+
     broken_input = directory / "truncated.adi"
     broken_input.write_bytes(path.read_bytes() + b"<CALL:8>W1")
     broken_output = directory / "partial.adi"

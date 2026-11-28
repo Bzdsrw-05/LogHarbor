@@ -81,10 +81,12 @@ pub(all) struct Report {
 
 pub struct Selection {
   groups : Array[Array[Condition]]
+  required_band : String?
 }
 pub fn Selection::all() -> Self
 pub fn Selection::includes(Self, Array[@model.Field]) -> Bool
 pub fn Selection::new(Array[Array[Condition]]) -> Self raise StreamError
+pub fn Selection::with_band(Self, String) -> Self
 
 pub(all) struct Stage {
   append : (String) -> Unit raise

@@ -58,16 +58,18 @@ fn make_filter(
   if !prefix.is_empty() {
     conditions.push(Prefix("CALL", prefix))
   }
-  if !band.is_empty() {
-    conditions.push(Equals("BAND", band))
-  }
   if !mode.is_empty() {
     conditions.push(Equals("MODE", mode))
   }
-  if conditions.is_empty() {
+  let selection = if conditions.is_empty() {
     @stream.Selection::all()
   } else {
     @stream.Selection::new([conditions])
+  }
+  if band.is_empty() {
+    selection
+  } else {
+    selection.with_band(band)
   }
 }
 
