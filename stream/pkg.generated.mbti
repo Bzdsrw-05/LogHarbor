@@ -1,0 +1,114 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/logharbor/stream"
+
+import {
+  "local/logharbor/adi",
+  "local/logharbor/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn export_adi(() -> Bytes? raise, Stage, selection? : Selection, codec_limits? : @adi.Limits, audit_limits? : AuditLimits, max_output_bytes? : Int64) -> Report raise
+
+pub fn scan_adi(() -> Bytes? raise, selection? : Selection, codec_limits? : @adi.Limits, audit_limits? : AuditLimits) -> Report raise
+
+// Errors
+pub suberror StreamError {
+  Configuration(String)
+  EmptyChunk
+  EmptySelection
+  OutputLimit
+} derive(@debug.Debug)
+pub fn StreamError::to_repr(Self) -> @debug.Repr
+
+// Types and methods
+pub(all) struct AuditLimits {
+  max_keys : Int32
+  max_diagnostics : Int32
+  max_key_bytes : Int32
+}
+pub fn AuditLimits::standard() -> Self
+
+pub(all) enum Condition {
+  Present(String)
+  Missing(String)
+  Equals(String, String)
+  Prefix(String, String)
+  DateWindow(Date?, Date?)
+}
+
+pub(all) struct Date {
+  year : Int32
+  month : Int32
+  day : Int32
+} derive(Compare, Eq, @debug.Debug)
+pub fn Date::compare(Self, Self) -> Int32
+pub fn Date::equal(Self, Self) -> Bool
+pub fn Date::not_equal(Self, Self) -> Bool
+pub fn Date::op_ge(Self, Self) -> Bool
+pub fn Date::op_gt(Self, Self) -> Bool
+pub fn Date::op_le(Self, Self) -> Bool
+pub fn Date::op_lt(Self, Self) -> Bool
+pub fn Date::parse(String) -> Self?
+pub fn Date::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Diagnostic {
+  kind : DiagnosticKind
+  record : Int64
+  line : Int32
+} derive(Eq, @debug.Debug)
+pub fn Diagnostic::equal(Self, Self) -> Bool
+pub fn Diagnostic::not_equal(Self, Self) -> Bool
+pub fn Diagnostic::to_repr(Self) -> @debug.Repr
+
+pub(all) enum DiagnosticKind {
+  MissingCall
+  MissingDate
+  InvalidDate
+} derive(Eq, @debug.Debug)
+pub fn DiagnosticKind::equal(Self, Self) -> Bool
+pub fn DiagnosticKind::not_equal(Self, Self) -> Bool
+pub fn DiagnosticKind::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Report {
+  header : Array[@model.Field]
+  input : Summary
+  selected : Summary
+  diagnostics : Array[Diagnostic]
+  omitted_diagnostics : Int64
+  bytes_written : Int64
+}
+
+pub struct Selection {
+  groups : Array[Array[Condition]]
+}
+pub fn Selection::all() -> Self
+pub fn Selection::includes(Self, Array[@model.Field]) -> Bool
+pub fn Selection::new(Array[Array[Condition]]) -> Self raise StreamError
+
+pub(all) struct Stage {
+  append : (String) -> Unit raise
+  commit : () -> Unit raise
+  rollback : () -> Unit
+}
+
+pub(all) struct Summary {
+  records : Int64
+  first_date : Date?
+  last_date : Date?
+  calls : Tally
+  bands : Tally
+  modes : Tally
+} derive(@debug.Debug)
+pub fn Summary::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Tally {
+  values : Array[(String, Int64)]
+  overflow : Int64
+  missing : Int64
+} derive(@debug.Debug)
+pub fn Tally::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits
