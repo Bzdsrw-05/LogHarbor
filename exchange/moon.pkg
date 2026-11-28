@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/debug",
+  "local/logharbor/model",
+  "local/logharbor/adi",
+  "local/logharbor/adx",
+  "local/logharbor/catalog",
+}
