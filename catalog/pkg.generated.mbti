@@ -1,0 +1,56 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/logharbor/catalog"
+
+import {
+  "local/logharbor/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn adx_only_field(String) -> Bool
+
+pub fn band_for_frequency(String) -> String?
+
+pub fn decimal_equal(String, String) -> Bool
+
+pub fn known_field(String) -> Bool
+
+pub fn validate(@model.Document, direction? : Direction, application_name? : (Int32, Int32) -> (String, String)?) -> Array[Issue]
+
+// Errors
+
+// Types and methods
+pub(all) enum Direction {
+  Import
+  Export
+}
+
+pub(all) struct Issue {
+  record : Int32?
+  field : String
+  line : Int32
+  code : IssueCode
+  message : String
+} derive(@debug.Debug)
+pub fn Issue::to_repr(Self) -> @debug.Repr
+
+pub(all) enum IssueCode {
+  UnknownField
+  DuplicateField
+  MisplacedField
+  InvalidType
+  InvalidValue
+  InvalidEnumeration
+  InvalidContext
+  InvalidHistory
+  OutsideRange
+  ImportOnly
+  InvalidDefinition
+} derive(Eq, @debug.Debug)
+pub fn IssueCode::equal(Self, Self) -> Bool
+pub fn IssueCode::not_equal(Self, Self) -> Bool
+pub fn IssueCode::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits
