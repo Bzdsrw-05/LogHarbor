@@ -1,0 +1,190 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/logharbor/reconcile"
+
+import {
+  "local/logharbor/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn analyze(Array[Array[@model.Field]], Array[Array[@model.Field]], options? : MatchOptions) -> Result[Report, ReconcileError]
+
+pub fn default_options() -> MatchOptions
+
+pub fn merge(Array[Array[@model.Field]], Array[Array[@model.Field]], options? : MatchOptions, policy? : MergePolicy) -> Result[MergeResult, ReconcileError]
+
+// Errors
+
+// Types and methods
+pub(all) struct Candidate {
+  left : Int32
+  right : Int32
+  gap_seconds : Int32
+  review_reasons : Array[ReviewReason]
+} derive(Eq, @debug.Debug)
+pub fn Candidate::equal(Self, Self) -> Bool
+pub fn Candidate::not_equal(Self, Self) -> Bool
+pub fn Candidate::to_repr(Self) -> @debug.Repr
+
+pub(all) enum DecisionKind {
+  Combined
+  KeptConflicting
+  KeptForReview
+  KeptAmbiguous
+} derive(Eq, @debug.Debug)
+pub fn DecisionKind::equal(Self, Self) -> Bool
+pub fn DecisionKind::not_equal(Self, Self) -> Bool
+pub fn DecisionKind::to_repr(Self) -> @debug.Repr
+
+pub(all) enum DifferenceKind {
+  LeftOnly
+  RightOnly
+  Equivalent
+  Conflict
+} derive(Eq, @debug.Debug)
+pub fn DifferenceKind::equal(Self, Self) -> Bool
+pub fn DifferenceKind::not_equal(Self, Self) -> Bool
+pub fn DifferenceKind::to_repr(Self) -> @debug.Repr
+
+pub(all) struct FieldDifference {
+  name : String
+  kind : DifferenceKind
+  left : @model.Field?
+  right : @model.Field?
+} derive(Eq, @debug.Debug)
+pub fn FieldDifference::equal(Self, Self) -> Bool
+pub fn FieldDifference::not_equal(Self, Self) -> Bool
+pub fn FieldDifference::to_repr(Self) -> @debug.Repr
+
+pub(all) struct FieldProvenance {
+  name : String
+  sources : Array[RecordSource]
+} derive(Eq, @debug.Debug)
+pub fn FieldProvenance::equal(Self, Self) -> Bool
+pub fn FieldProvenance::not_equal(Self, Self) -> Bool
+pub fn FieldProvenance::to_repr(Self) -> @debug.Repr
+
+pub(all) enum GroupKind {
+  Exact
+  Near
+  Review
+  Ambiguous
+} derive(Eq, @debug.Debug)
+pub fn GroupKind::equal(Self, Self) -> Bool
+pub fn GroupKind::not_equal(Self, Self) -> Bool
+pub fn GroupKind::to_repr(Self) -> @debug.Repr
+
+pub(all) struct IdentityIssue {
+  source : RecordSource
+  field : String
+  reason : String
+} derive(Eq, @debug.Debug)
+pub fn IdentityIssue::equal(Self, Self) -> Bool
+pub fn IdentityIssue::not_equal(Self, Self) -> Bool
+pub fn IdentityIssue::to_repr(Self) -> @debug.Repr
+
+pub(all) enum InputSide {
+  Left
+  Right
+} derive(Eq, @debug.Debug)
+pub fn InputSide::equal(Self, Self) -> Bool
+pub fn InputSide::not_equal(Self, Self) -> Bool
+pub fn InputSide::to_repr(Self) -> @debug.Repr
+
+pub(all) struct MatchGroup {
+  kind : GroupKind
+  left : Array[Int32]
+  right : Array[Int32]
+  candidates : Array[Candidate]
+  differences : Array[FieldDifference]
+} derive(Eq, @debug.Debug)
+pub fn MatchGroup::equal(Self, Self) -> Bool
+pub fn MatchGroup::not_equal(Self, Self) -> Bool
+pub fn MatchGroup::to_repr(Self) -> @debug.Repr
+
+pub(all) struct MatchOptions {
+  tolerance_seconds : Int32
+  max_records : Int32
+  max_pair_checks : Int32
+} derive(Eq, @debug.Debug)
+pub fn MatchOptions::equal(Self, Self) -> Bool
+pub fn MatchOptions::not_equal(Self, Self) -> Bool
+pub fn MatchOptions::to_repr(Self) -> @debug.Repr
+
+pub(all) struct MergeDecision {
+  group : Int32
+  kind : DecisionKind
+  conflicts : Array[String]
+} derive(Eq, @debug.Debug)
+pub fn MergeDecision::equal(Self, Self) -> Bool
+pub fn MergeDecision::not_equal(Self, Self) -> Bool
+pub fn MergeDecision::to_repr(Self) -> @debug.Repr
+
+pub(all) enum MergePolicy {
+  PreserveBoth
+  PreferLeft
+  PreferRight
+} derive(Eq, @debug.Debug)
+pub fn MergePolicy::equal(Self, Self) -> Bool
+pub fn MergePolicy::not_equal(Self, Self) -> Bool
+pub fn MergePolicy::to_repr(Self) -> @debug.Repr
+
+pub(all) struct MergeResult {
+  records : Array[Array[@model.Field]]
+  provenance : Array[RecordProvenance]
+  report : Report
+  decisions : Array[MergeDecision]
+} derive(Eq, @debug.Debug)
+pub fn MergeResult::equal(Self, Self) -> Bool
+pub fn MergeResult::not_equal(Self, Self) -> Bool
+pub fn MergeResult::to_repr(Self) -> @debug.Repr
+
+pub(all) enum ReconcileError {
+  InvalidOptions(String)
+  RecordLimit(Int32)
+  PairLimit(Int32)
+} derive(Eq, @debug.Debug)
+pub fn ReconcileError::equal(Self, Self) -> Bool
+pub fn ReconcileError::not_equal(Self, Self) -> Bool
+pub fn ReconcileError::to_repr(Self) -> @debug.Repr
+
+pub(all) struct RecordProvenance {
+  sources : Array[RecordSource]
+  fields : Array[FieldProvenance]
+} derive(Eq, @debug.Debug)
+pub fn RecordProvenance::equal(Self, Self) -> Bool
+pub fn RecordProvenance::not_equal(Self, Self) -> Bool
+pub fn RecordProvenance::to_repr(Self) -> @debug.Repr
+
+pub(all) struct RecordSource {
+  side : InputSide
+  index : Int32
+  line : Int32
+} derive(Eq, @debug.Debug)
+pub fn RecordSource::equal(Self, Self) -> Bool
+pub fn RecordSource::not_equal(Self, Self) -> Bool
+pub fn RecordSource::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Report {
+  groups : Array[MatchGroup]
+  left_only : Array[Int32]
+  right_only : Array[Int32]
+  identity_issues : Array[IdentityIssue]
+  checked_pairs : Int32
+} derive(Eq, @debug.Debug)
+pub fn Report::equal(Self, Self) -> Bool
+pub fn Report::not_equal(Self, Self) -> Bool
+pub fn Report::to_repr(Self) -> @debug.Repr
+
+pub(all) enum ReviewReason {
+  MinutePrecision
+  StationUnknown
+  SubmodeUnknown
+} derive(Eq, @debug.Debug)
+pub fn ReviewReason::equal(Self, Self) -> Bool
+pub fn ReviewReason::not_equal(Self, Self) -> Bool
+pub fn ReviewReason::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits
