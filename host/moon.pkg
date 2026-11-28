@@ -1,0 +1,32 @@
+import {
+  "local/logharbor/adi",
+  "local/logharbor/adx",
+  "local/logharbor/catalog",
+  "local/logharbor/curate",
+  "local/logharbor/exchange",
+  "local/logharbor/ledger",
+  "local/logharbor/model",
+  "local/logharbor/reconcile",
+  "local/logharbor/stream",
+  "moonbitlang/core/debug",
+}
+
+supported_targets = "js"
+
+options(
+  link: {
+    "js": {
+      "exports": [
+        "inspect_log",
+        "convert_log",
+        "compare_logs",
+        "merge_logs",
+        "validate_log",
+        "scan_chunks",
+        "export_chunks",
+        "archive_log",
+      ],
+      "format": "esm",
+    },
+  },
+)
