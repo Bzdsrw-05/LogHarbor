@@ -1,0 +1,45 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/logharbor/model"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn canonical_name(String) -> String
+
+pub fn field_value(Array[Field], String) -> String?
+
+pub fn find_field(Array[Field], String) -> Field?
+
+pub fn is_xml_space(String) -> Bool
+
+pub fn record_equal(Array[Field], Array[Field]) -> Bool
+
+pub fn valid_extension_name(String, allow_leading_space? : Bool) -> Bool
+
+// Errors
+
+// Types and methods
+pub(all) struct Document {
+  header : Array[Field]
+  records : Array[Array[Field]]
+} derive(Eq, @debug.Debug)
+pub fn Document::empty() -> Self
+pub fn Document::equal(Self, Self) -> Bool
+pub fn Document::not_equal(Self, Self) -> Bool
+pub fn Document::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Field {
+  name : String
+  type_code : String?
+  value : String
+  line : Int32
+} derive(Eq, @debug.Debug)
+pub fn Field::equal(Self, Self) -> Bool
+pub fn Field::not_equal(Self, Self) -> Bool
+pub fn Field::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits
