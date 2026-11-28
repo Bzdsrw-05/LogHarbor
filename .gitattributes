@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.mbt text eol=lf
+*.mbti text eol=lf
+*.adi text eol=lf
+*.adx text eol=lf
