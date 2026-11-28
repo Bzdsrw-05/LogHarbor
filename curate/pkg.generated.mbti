@@ -1,0 +1,82 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/logharbor/curate"
+
+import {
+  "local/logharbor/adx",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn select(@adx.AdxFile, selection? : Selection, redaction? : Redaction, group_by? : GroupBy) -> Result[Archive, CurateError]
+
+// Errors
+
+// Types and methods
+pub(all) struct Archive {
+  file : @adx.AdxFile
+  source_indices : Array[Int32]
+  preview : Preview
+}
+
+pub(all) enum CurateError {
+  InvalidSelection(String)
+  InvalidFieldName(String)
+  InvalidDefinition(String, Int32)
+  DefinitionDependency(String, String)
+  InvalidApplication(Int32, Int32)
+  AmbiguousApplicationName(String)
+  EmptyProjectedRecord(Int32)
+} derive(Eq, @debug.Debug)
+pub fn CurateError::equal(Self, Self) -> Bool
+pub fn CurateError::not_equal(Self, Self) -> Bool
+pub fn CurateError::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Group {
+  key : String
+  source_indices : Array[Int32]
+} derive(Eq, @debug.Debug)
+pub fn Group::equal(Self, Self) -> Bool
+pub fn Group::not_equal(Self, Self) -> Bool
+pub fn Group::to_repr(Self) -> @debug.Repr
+
+pub(all) enum GroupBy {
+  Unpartitioned
+  Year
+  Station
+  Band
+  Mode
+} derive(Eq, @debug.Debug)
+pub fn GroupBy::equal(Self, Self) -> Bool
+pub fn GroupBy::not_equal(Self, Self) -> Bool
+pub fn GroupBy::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Preview {
+  input_records : Int32
+  selected_records : Int32
+  redacted_fields : Array[(String, Int32)]
+  groups : Array[Group]
+} derive(Eq, @debug.Debug)
+pub fn Preview::equal(Self, Self) -> Bool
+pub fn Preview::not_equal(Self, Self) -> Bool
+pub fn Preview::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Redaction {
+  allow_fields : Array[String]?
+  drop_fields : Array[String]
+  drop_unused_definitions : Bool
+}
+pub fn Redaction::keep_all() -> Self
+
+pub(all) struct Selection {
+  date_from : String?
+  date_through : String?
+  stations : Array[String]
+  call_prefixes : Array[String]
+  bands : Array[String]
+  modes : Array[String]
+}
+pub fn Selection::all() -> Self
+
+// Type aliases
+
+// Traits
