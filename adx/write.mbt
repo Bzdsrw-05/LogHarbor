@@ -113,12 +113,15 @@ fn Encoder::header_field(
     None => "M"
     Some(c) => if c.contains(":") { "N" } else { "E" }
   }
-  let attrs = [("FIELDID", id), ("TYPE", enc_type(field, default_type))]
+  let kind = enc_type(field, default_type)
+  let attrs = [("FIELDID", id), ("TYPE", kind)]
   if constraint is Some(c) {
     if !c.has_prefix("{") || !c.has_suffix("}") {
       fail(field.line, "invalid USERDEF constraint")
     }
-    attrs.push((if c.contains(":") { "RANGE" } else { "ENUM" }, c))
+    attrs.push(
+      (if kind != "E" && c.contains(":") { "RANGE" } else { "ENUM" }, c),
+    )
   }
   self.element("USERDEF", attrs, user, field.line, "    ")
 }

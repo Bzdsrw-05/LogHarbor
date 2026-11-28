@@ -18,6 +18,7 @@ priv struct ActiveField {
   constraint : String?
   app : (String, String)?
   line : Int32
+  nil : Bool
   data : StringBuilder
   mut length : Int32
 }
@@ -29,27 +30,30 @@ priv struct Decoder {
   records : Array[Array[@model.Field]]
   applications : Array[ApplicationName]
   mut scope : Scope
+  mut field_count : Int32
   mut record : Array[@model.Field]
   mut field : ActiveField?
 }
 
 ///|
 fn parse_attributes(
-  element : @xml.XmlElement,
+  element : @xml.NamespaceElement,
   line : Int32,
-) -> Map[String, String] raise AdxError {
+) -> (Map[String, String], Bool?) raise AdxError {
   let result : Map[String, String] = Map([])
+  let mut nil : Bool? = None
   for attr in element.attributes {
-    if attr.name == "xmlns" || attr.name.has_prefix("xmlns:") {
+    let key = attr.name.local_name
+    if key == "nil" && attr.name.namespace_uri == Some(schema_instance_uri) {
+      nil = Some(nil_value(attr.value, line))
       continue
     }
-    let key = name_part(attr.name)
     if result.contains(key) {
       fail(line, "duplicate local XML attribute name " + key)
     }
     result[key] = attr.value
   }
-  result
+  (result, nil)
 }
 
 ///|
@@ -82,6 +86,7 @@ fn new_field(
   tag : String,
   attrs : Map[String, String],
   in_header : Bool,
+  nil : Bool,
   line : Int32,
 ) -> ActiveField raise AdxError {
   let (name, kind, constraint, app) : (
@@ -105,9 +110,7 @@ fn new_field(
         (Some(_), Some(_)) =>
           raise InvalidAdx(line, 1, "USERDEF requires at most one constraint")
         (Some(values), None) => {
-          if !values.has_prefix("{") ||
-            !values.has_suffix("}") ||
-            values.contains(":") {
+          if !values.has_prefix("{") || !values.has_suffix("}") {
             fail(line, "invalid USERDEF ENUM delimiter")
           }
           Some(values)
@@ -173,6 +176,7 @@ fn new_field(
     constraint,
     app,
     line,
+    nil,
     data: StringBuilder(),
     length: 0,
   }
@@ -181,14 +185,18 @@ fn new_field(
 ///|
 fn Decoder::start(
   self : Decoder,
-  element : @xml.XmlElement,
+  element : @xml.NamespaceElement,
   line : Int32,
 ) -> Unit raise AdxError {
   if self.field is Some(_) {
     fail(line, "nested markup in an ADIF field")
   }
-  let name = name_part(element.name)
-  let attrs = parse_attributes(element, line)
+  let name = element.name.local_name
+  let (attrs, nil) = parse_attributes(element, line)
+  if nil is Some(_) &&
+    (self.scope != Record || !nillable_record_fields.contains(name)) {
+    fail(line, "XML Schema nil is not allowed on this ADX element")
+  }
   match (self.scope, name) {
     (BeforeRoot, "ADX") => {
       allow_attrs(attrs, [], line)
@@ -197,6 +205,7 @@ fn Decoder::start(
     (RootBeforeHeader, "HEADER") => {
       allow_attrs(attrs, [], line)
       self.scope = Header
+      self.field_count = 0
     }
     (RootBeforeRecords, "RECORDS") => {
       allow_attrs(attrs, [], line)
@@ -209,18 +218,17 @@ fn Decoder::start(
       }
       self.scope = Record
       self.record = []
+      self.field_count = 0
     }
     (Header, _) | (Record, _) => {
       let in_header = self.scope == Header
-      let length = if in_header {
-        self.header.length()
-      } else {
-        self.record.length()
-      }
-      if length >= self.limits.max_fields {
+      if self.field_count >= self.limits.max_fields {
         fail(line, "ADX field count limit exceeded")
       }
-      self.field = Some(new_field(name, attrs, in_header, line))
+      self.field_count += 1
+      self.field = Some(
+        new_field(name, attrs, in_header, nil.unwrap_or(false), line),
+      )
     }
     _ => fail(line, "unexpected ADX element " + name)
   }
@@ -229,14 +237,17 @@ fn Decoder::start(
 ///|
 fn Decoder::end(
   self : Decoder,
-  raw : String,
+  name : String,
   line : Int32,
 ) -> Unit raise AdxError {
-  let name = name_part(raw)
   match self.field {
     Some(active) => {
       if name != active.element {
         fail(line, "mismatched ADIF field close")
+      }
+      self.field = None
+      if active.nil {
+        return
       }
       let data = active.data.to_string()
       let item_name = active.name.unwrap_or("")
@@ -268,7 +279,6 @@ fn Decoder::end(
         }
         self.record.push(field)
       }
-      self.field = None
     }
     None =>
       match (self.scope, name) {
@@ -292,6 +302,9 @@ fn Decoder::characters(
 ) -> Unit raise AdxError {
   match self.field {
     Some(active) => {
+      if active.nil && !data.is_empty() {
+        fail(line, "a nil ADX field must not contain character data")
+      }
       if data.length() > self.limits.max_field_units - active.length {
         fail(line, "ADX field size limit exceeded")
       }
@@ -371,10 +384,11 @@ pub fn parse_file(
     records: [],
     applications: [],
     scope: BeforeRoot,
+    field_count: 0,
     record: [],
     field: None,
   }
-  let reader = @xml.Reader::from_string(input)
+  let reader = @xml.NamespaceReader::from_string(input)
   while true {
     let event = reader.read_event() catch {
       @xml.At(error~, span~) =>
@@ -385,12 +399,17 @@ pub fn parse_file(
       @xml.Start(element) => self.start(element, line)
       @xml.Empty(element) => {
         self.start(element, line)
-        self.end(element.name, line)
+        self.end(element.name.local_name, line)
       }
-      @xml.End(name) => self.end(name, line)
+      @xml.End(name) => self.end(name.local_name, line)
       @xml.Text(data) => self.characters(data, line)
       @xml.Comment(_) | @xml.PI(..) => ()
-      @xml.CData(_) => fail(line, "ADX fields require XML character data")
+      @xml.CData(data) => {
+        if self.field is Some(_) {
+          fail(line, "ADX fields forbid CDATA sections")
+        }
+        self.characters(data, line)
+      }
       @xml.DocType(_) =>
         fail(line, "ADX forbids XML document type declarations")
       @xml.Decl(version~, encoding~, ..) =>

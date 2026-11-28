@@ -43,14 +43,6 @@ fn fail(line : Int32, message : String) -> Unit raise AdxError {
 }
 
 ///|
-fn name_part(name : String) -> String {
-  match name.split_once(":") {
-    Some((_, part)) => part.to_owned()
-    None => name
-  }
-}
-
-///|
 fn valid_simple_tag(name : String) -> Bool {
   if name.is_empty() {
     return false
@@ -68,7 +60,7 @@ fn valid_simple_tag(name : String) -> Bool {
 ///|
 fn valid_app_type(kind : String) -> Bool {
   match @model.canonical_name(kind) {
-    "B" | "D" | "E" | "G" | "I" | "L" | "M" | "N" | "P" | "S" | "T" => true
+    "B" | "D" | "E" | "G" | "I" | "L" | "M" | "N" | "S" | "T" => true
     _ => false
   }
 }
@@ -118,17 +110,27 @@ fn join_app_name(program : String, name : String) -> String {
 }
 
 ///|
+fn valid_app_part(text : String) -> Bool {
+  if text.is_empty() {
+    return false
+  }
+  for c in text {
+    if c < ' ' || c > '~' {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// ADX has separate printable ASCII attributes and can represent punctuation
+/// that would delimit an ADI tag. The ADI projection checks its own spelling.
 fn check_app_parts(
   program : String,
   field : String,
   line : Int32,
 ) -> Unit raise AdxError {
-  if !@model.valid_extension_name(program, allow_leading_space=true) ||
-    !@model.valid_extension_name(field, allow_leading_space=true) ||
-    !@model.valid_extension_name(
-      join_app_name(program, field),
-      allow_leading_space=true,
-    ) {
+  if !valid_app_part(program) || !valid_app_part(field) {
     fail(line, "invalid application field identity")
   }
 }
