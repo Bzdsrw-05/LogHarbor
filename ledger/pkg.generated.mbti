@@ -1,0 +1,50 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/logharbor/ledger"
+
+import {
+  "local/logharbor/adx",
+  "local/logharbor/model",
+  "local/logharbor/reconcile",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn merge_files(@adx.AdxFile, @adx.AdxFile, options? : @reconcile.MatchOptions, policy? : @reconcile.MergePolicy) -> LedgerMerge raise LedgerError
+
+// Errors
+pub suberror LedgerError {
+  InvalidHeader(@reconcile.InputSide, Int32, String)
+  ConflictingDefinition(String, @model.Field, @model.Field)
+  ConflictingApplicationIdentity(String, String, String)
+  ReconcileFailed(@reconcile.ReconcileError)
+} derive(@debug.Debug)
+pub fn LedgerError::to_repr(Self) -> @debug.Repr
+
+// Types and methods
+pub(all) enum HeaderAction {
+  RenumberedDefinition
+  ReusedDefinition
+  ReplacedSourceMetadata
+} derive(Eq, @debug.Debug)
+pub fn HeaderAction::equal(Self, Self) -> Bool
+pub fn HeaderAction::not_equal(Self, Self) -> Bool
+pub fn HeaderAction::to_repr(Self) -> @debug.Repr
+
+pub(all) struct HeaderChange {
+  action : HeaderAction
+  side : @reconcile.InputSide
+  original : @model.Field
+  replacement : @model.Field?
+} derive(@debug.Debug)
+pub fn HeaderChange::to_repr(Self) -> @debug.Repr
+
+pub(all) struct LedgerMerge {
+  file : @adx.AdxFile
+  merge : @reconcile.MergeResult
+  header_changes : Array[HeaderChange]
+} derive(@debug.Debug)
+pub fn LedgerMerge::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits
