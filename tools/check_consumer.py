@@ -44,6 +44,7 @@ import {
   "Bzdsrw-05/logharbor/catalog",
   "Bzdsrw-05/logharbor/exchange",
   "Bzdsrw-05/logharbor/model",
+  "moonbitlang/core/debug",
 }
 
 options(is_main: true)
@@ -53,16 +54,16 @@ fn main {
   let document = @adi.parse(
     "Local consumer\\n<PROGRAMID:4>DEMO<EOH><CALL:4>W1AW<APP_DEMO_MY_NOTE:5:S>first<EOR>",
   ) catch {
-    error => abort(error.to_string())
+    error => abort(@debug.to_string(error))
   }
   let programs = @exchange.resolve_application_names(document) catch {
-    error => abort(error.to_string())
+    error => abort(@debug.to_string(error))
   }
   let xml = @adx.write(document, application_names=programs) catch {
-    error => abort(error.to_string())
+    error => abort(@debug.to_string(error))
   }
   let decoded = @adx.parse_file(xml) catch {
-    error => abort(error.to_string())
+    error => abort(@debug.to_string(error))
   }
   if @model.field_value(decoded.document.records[0], "CALL") != Some("W1AW") ||
     decoded.application_names[0].name != "MY_NOTE" ||
@@ -79,8 +80,10 @@ fn main {
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
-                check=True,
+                check=False,
             )
+            if output.returncode:
+                raise RuntimeError(f'{target}: {output.stdout}{output.stderr}')
             assert "independent consumer: W1AW and APP DEMO/MY_NOTE" in output.stdout, output.stdout
             print(target, output.stdout.strip())
 
