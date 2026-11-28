@@ -1,0 +1,108 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/logharbor/adi"
+
+import {
+  "local/logharbor/model",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/set",
+}
+
+// Values
+pub fn parse(String) -> @model.Document raise CodecError
+
+pub fn parse_bytes(BytesView, limits? : Limits) -> @model.Document raise CodecError
+
+pub fn write(@model.Document) -> String raise CodecError
+
+pub fn write_header(Array[@model.Field]) -> String raise CodecError
+
+pub fn write_record(Array[@model.Field]) -> String raise CodecError
+
+// Errors
+pub suberror CodecError {
+  Problem(ErrorKind, Position, String)
+} derive(@debug.Debug)
+pub fn CodecError::to_repr(Self) -> @debug.Repr
+
+// Types and methods
+pub struct Decoder {
+  limits : Limits
+  tag : Array[Byte]
+  value : Array[Byte]
+  mut fields : Array[@model.Field]
+  names : Map[String, Unit]
+  mut intl_names : @set.Set[String]
+  mut section_bytes : Int64
+  mut records : Int32
+  mut status : DecoderStatus
+  mut region : Region
+  mut mode : Mode
+  mut position : Position
+  mut tag_position : Position
+  mut tag_has_colon : Bool
+  mut last_was_cr : Bool
+  mut field_name : String
+  mut field_type : String?
+  mut pending_lf : Bool
+  mut multiline : Bool
+  mut remaining : Int32
+}
+pub fn Decoder::feed(Self, BytesView, (Event) -> Unit) -> Unit raise CodecError
+pub fn Decoder::finish(Self) -> Unit raise CodecError
+pub fn Decoder::new(limits? : Limits) -> Self raise CodecError
+
+type DecoderStatus
+
+pub(all) enum ErrorKind {
+  InvalidLimit
+  LimitExceeded
+  NonAscii
+  InvalidTag
+  InvalidLength
+  InvalidType
+  InvalidName
+  InvalidValue
+  DuplicateField
+  UnexpectedMarker
+  TruncatedTag
+  TruncatedValue
+  MissingHeaderEnd
+  MissingRecordEnd
+  MissingRecord
+  InvalidState
+} derive(Eq, @debug.Debug)
+pub fn ErrorKind::equal(Self, Self) -> Bool
+pub fn ErrorKind::not_equal(Self, Self) -> Bool
+pub fn ErrorKind::to_repr(Self) -> @debug.Repr
+
+pub(all) enum Event {
+  Header(Array[@model.Field])
+  Record(Array[@model.Field])
+}
+
+pub(all) struct Limits {
+  max_tag_bytes : Int32
+  max_field_bytes : Int32
+  max_fields_per_section : Int32
+  max_section_bytes : Int64
+  max_records : Int32
+  max_input_bytes : Int64
+}
+pub fn Limits::standard() -> Self
+
+type Mode
+
+pub(all) struct Position {
+  offset : Int64
+  line : Int32
+  column : Int32
+} derive(Eq, @debug.Debug)
+pub fn Position::equal(Self, Self) -> Bool
+pub fn Position::not_equal(Self, Self) -> Bool
+pub fn Position::to_repr(Self) -> @debug.Repr
+
+type Region
+
+// Type aliases
+
+// Traits
