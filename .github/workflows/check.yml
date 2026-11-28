@@ -28,6 +28,7 @@ jobs:
       - name: Compiler and project lint
         run: |
           moon version --all
+          moon update
           moon fmt --check
           moon info
           git diff --exit-code -- '*.mbti'
