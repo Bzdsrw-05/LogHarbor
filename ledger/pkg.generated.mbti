@@ -1,10 +1,10 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "local/logharbor/ledger"
+package "Bzdsrw-05/logharbor/ledger"
 
 import {
-  "local/logharbor/adx",
-  "local/logharbor/model",
-  "local/logharbor/reconcile",
+  "Bzdsrw-05/logharbor/adx",
+  "Bzdsrw-05/logharbor/model",
+  "Bzdsrw-05/logharbor/reconcile",
   "moonbitlang/core/debug",
 }
 

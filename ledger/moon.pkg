@@ -1,6 +1,6 @@
 import {
   "moonbitlang/core/debug",
-  "local/logharbor/model",
-  "local/logharbor/adx",
-  "local/logharbor/reconcile",
+  "Bzdsrw-05/logharbor/model",
+  "Bzdsrw-05/logharbor/adx",
+  "Bzdsrw-05/logharbor/reconcile",
 }

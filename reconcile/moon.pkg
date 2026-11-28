@@ -1,5 +1,5 @@
 import {
-  "local/logharbor/catalog",
-  "local/logharbor/model",
+  "Bzdsrw-05/logharbor/catalog",
+  "Bzdsrw-05/logharbor/model",
   "moonbitlang/core/debug",
 }

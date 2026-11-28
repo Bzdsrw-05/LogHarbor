@@ -1,9 +1,9 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "local/logharbor/exchange"
+package "Bzdsrw-05/logharbor/exchange"
 
 import {
-  "local/logharbor/adx",
-  "local/logharbor/model",
+  "Bzdsrw-05/logharbor/adx",
+  "Bzdsrw-05/logharbor/model",
   "moonbitlang/core/debug",
 }
 

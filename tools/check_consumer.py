@@ -34,16 +34,16 @@ def main():
 name = "integration/log-consumer"
 version = "0.1.0"
 import {
-  "local/logharbor@0.1.0",
+  "Bzdsrw-05/logharbor@0.1.0",
 }
 ''')
         write(consumer, "moon.pkg", '''
 import {
-  "local/logharbor/adi",
-  "local/logharbor/adx",
-  "local/logharbor/catalog",
-  "local/logharbor/exchange",
-  "local/logharbor/model",
+  "Bzdsrw-05/logharbor/adi",
+  "Bzdsrw-05/logharbor/adx",
+  "Bzdsrw-05/logharbor/catalog",
+  "Bzdsrw-05/logharbor/exchange",
+  "Bzdsrw-05/logharbor/model",
 }
 
 options(is_main: true)

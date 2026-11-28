@@ -1,7 +1,7 @@
 import {
-  "local/logharbor/adx",
-  "local/logharbor/catalog",
-  "local/logharbor/model",
-  "local/logharbor/stream",
+  "Bzdsrw-05/logharbor/adx",
+  "Bzdsrw-05/logharbor/catalog",
+  "Bzdsrw-05/logharbor/model",
+  "Bzdsrw-05/logharbor/stream",
   "moonbitlang/core/debug",
 }

@@ -1,13 +1,13 @@
 import {
-  "local/logharbor/adi",
-  "local/logharbor/adx",
-  "local/logharbor/catalog",
-  "local/logharbor/curate",
-  "local/logharbor/exchange",
-  "local/logharbor/ledger",
-  "local/logharbor/model",
-  "local/logharbor/reconcile",
-  "local/logharbor/stream",
+  "Bzdsrw-05/logharbor/adi",
+  "Bzdsrw-05/logharbor/adx",
+  "Bzdsrw-05/logharbor/catalog",
+  "Bzdsrw-05/logharbor/curate",
+  "Bzdsrw-05/logharbor/exchange",
+  "Bzdsrw-05/logharbor/ledger",
+  "Bzdsrw-05/logharbor/model",
+  "Bzdsrw-05/logharbor/reconcile",
+  "Bzdsrw-05/logharbor/stream",
   "moonbitlang/core/debug",
 }
 

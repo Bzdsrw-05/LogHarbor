@@ -1,8 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "local/logharbor/curate"
+package "Bzdsrw-05/logharbor/curate"
 
 import {
-  "local/logharbor/adx",
+  "Bzdsrw-05/logharbor/adx",
   "moonbitlang/core/debug",
 }
 
