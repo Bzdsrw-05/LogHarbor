@@ -1,0 +1,53 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/logharbor/adx"
+
+import {
+  "local/logharbor/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn default_limits() -> Limits
+
+pub fn parse(String, limits? : Limits) -> @model.Document raise AdxError
+
+pub fn parse_file(String, limits? : Limits) -> AdxFile raise AdxError
+
+pub fn write(@model.Document, application_names? : Array[ApplicationName]) -> String raise AdxError
+
+pub fn write_file(AdxFile) -> String raise AdxError
+
+// Errors
+pub suberror AdxError {
+  InvalidAdx(Int32, Int32, String)
+} derive(@debug.Debug)
+pub fn AdxError::to_repr(Self) -> @debug.Repr
+
+// Types and methods
+pub(all) struct AdxFile {
+  document : @model.Document
+  application_names : Array[ApplicationName]
+} derive(@debug.Debug)
+pub fn AdxFile::to_repr(Self) -> @debug.Repr
+
+pub(all) struct ApplicationName {
+  record : Int32
+  field : Int32
+  program : String
+  name : String
+} derive(Eq, @debug.Debug)
+pub fn ApplicationName::equal(Self, Self) -> Bool
+pub fn ApplicationName::not_equal(Self, Self) -> Bool
+pub fn ApplicationName::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Limits {
+  max_units : Int32
+  max_records : Int32
+  max_fields : Int32
+  max_field_units : Int32
+} derive(@debug.Debug)
+pub fn Limits::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

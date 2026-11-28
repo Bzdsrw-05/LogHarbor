@@ -1,0 +1,420 @@
+///|
+priv enum Scope {
+  BeforeRoot
+  RootBeforeHeader
+  Header
+  RootBeforeRecords
+  Records
+  Record
+  RootAfterRecords
+  Done
+} derive(Eq)
+
+///|
+priv struct ActiveField {
+  element : String
+  name : String?
+  kind : String?
+  constraint : String?
+  app : (String, String)?
+  line : Int32
+  data : StringBuilder
+  mut length : Int32
+}
+
+///|
+priv struct Decoder {
+  limits : Limits
+  header : Array[@model.Field]
+  records : Array[Array[@model.Field]]
+  applications : Array[ApplicationName]
+  mut scope : Scope
+  mut record : Array[@model.Field]
+  mut field : ActiveField?
+}
+
+///|
+fn parse_attributes(
+  element : @xml.XmlElement,
+  line : Int32,
+) -> Map[String, String] raise AdxError {
+  let result : Map[String, String] = Map([])
+  for attr in element.attributes {
+    if attr.name == "xmlns" || attr.name.has_prefix("xmlns:") {
+      continue
+    }
+    let key = name_part(attr.name)
+    if result.contains(key) {
+      fail(line, "duplicate local XML attribute name " + key)
+    }
+    result[key] = attr.value
+  }
+  result
+}
+
+///|
+fn allow_attrs(
+  attrs : Map[String, String],
+  allowed : Array[String],
+  line : Int32,
+) -> Unit raise AdxError {
+  for key, _ in attrs {
+    if !allowed.contains(key) {
+      fail(line, "unexpected ADX attribute " + key)
+    }
+  }
+}
+
+///|
+fn required(
+  attrs : Map[String, String],
+  key : String,
+  line : Int32,
+) -> String raise AdxError {
+  match attrs.get(key) {
+    Some(value) if !value.is_empty() => value
+    _ => raise InvalidAdx(line, 1, "missing required attribute " + key)
+  }
+}
+
+///|
+fn new_field(
+  tag : String,
+  attrs : Map[String, String],
+  in_header : Bool,
+  line : Int32,
+) -> ActiveField raise AdxError {
+  let (name, kind, constraint, app) : (
+    String?,
+    String?,
+    String?,
+    (String, String)?,
+  ) = match tag {
+    "USERDEF" if in_header => {
+      allow_attrs(attrs, ["FIELDID", "TYPE", "ENUM", "RANGE"], line)
+      let raw_id = required(attrs, "FIELDID", line)
+      let id = match positive_id(raw_id) {
+        Some(id) => id
+        None => raise InvalidAdx(line, 1, "invalid USERDEF FIELDID")
+      }
+      let field_type = required(attrs, "TYPE", line)
+      if !valid_app_type(field_type) {
+        fail(line, "invalid USERDEF TYPE")
+      }
+      let constraint = match (attrs.get("ENUM"), attrs.get("RANGE")) {
+        (Some(_), Some(_)) =>
+          raise InvalidAdx(line, 1, "USERDEF requires at most one constraint")
+        (Some(values), None) => {
+          if !values.has_prefix("{") ||
+            !values.has_suffix("}") ||
+            values.contains(":") {
+            fail(line, "invalid USERDEF ENUM delimiter")
+          }
+          Some(values)
+        }
+        (None, Some(bounds)) => {
+          if !bounds.has_prefix("{") ||
+            !bounds.has_suffix("}") ||
+            !bounds.contains(":") {
+            fail(line, "invalid USERDEF RANGE delimiter")
+          }
+          Some(bounds)
+        }
+        _ => None
+      }
+      (
+        Some("USERDEF" + id),
+        Some(@model.canonical_name(field_type)),
+        constraint,
+        None,
+      )
+    }
+    "USERDEF" => {
+      allow_attrs(attrs, ["FIELDNAME", "TYPE"], line)
+      let field_name = required(attrs, "FIELDNAME", line)
+      if !@model.valid_extension_name(field_name) {
+        fail(line, "invalid USERDEF FIELDNAME")
+      }
+      (Some(@model.canonical_name(field_name)), None, None, None)
+    }
+    "APP" if !in_header => {
+      allow_attrs(attrs, ["PROGRAMID", "FIELDNAME", "TYPE"], line)
+      let program = required(attrs, "PROGRAMID", line)
+      let field_name = required(attrs, "FIELDNAME", line)
+      check_app_parts(program, field_name, line)
+      let field_type = attrs.get("TYPE").map(@model.canonical_name)
+      if field_type is Some(kind) && !valid_app_type(kind) {
+        fail(line, "invalid APP TYPE")
+      }
+      (
+        Some(join_app_name(program, field_name)),
+        field_type,
+        None,
+        Some((program, field_name)),
+      )
+    }
+    "APP" => raise InvalidAdx(line, 1, "APP is only allowed in a record")
+    _ => {
+      allow_attrs(attrs, [], line)
+      if !valid_simple_tag(tag) ||
+        tag == "ADX" ||
+        tag == "HEADER" ||
+        tag == "RECORDS" ||
+        tag == "RECORD" {
+        fail(line, "invalid ADIF element " + tag)
+      }
+      (Some(tag), None, None, None)
+    }
+  }
+  {
+    element: tag,
+    name,
+    kind,
+    constraint,
+    app,
+    line,
+    data: StringBuilder(),
+    length: 0,
+  }
+}
+
+///|
+fn Decoder::start(
+  self : Decoder,
+  element : @xml.XmlElement,
+  line : Int32,
+) -> Unit raise AdxError {
+  if self.field is Some(_) {
+    fail(line, "nested markup in an ADIF field")
+  }
+  let name = name_part(element.name)
+  let attrs = parse_attributes(element, line)
+  match (self.scope, name) {
+    (BeforeRoot, "ADX") => {
+      allow_attrs(attrs, [], line)
+      self.scope = RootBeforeHeader
+    }
+    (RootBeforeHeader, "HEADER") => {
+      allow_attrs(attrs, [], line)
+      self.scope = Header
+    }
+    (RootBeforeRecords, "RECORDS") => {
+      allow_attrs(attrs, [], line)
+      self.scope = Records
+    }
+    (Records, "RECORD") => {
+      allow_attrs(attrs, [], line)
+      if self.records.length() >= self.limits.max_records {
+        fail(line, "ADX record limit exceeded")
+      }
+      self.scope = Record
+      self.record = []
+    }
+    (Header, _) | (Record, _) => {
+      let in_header = self.scope == Header
+      let length = if in_header {
+        self.header.length()
+      } else {
+        self.record.length()
+      }
+      if length >= self.limits.max_fields {
+        fail(line, "ADX field count limit exceeded")
+      }
+      self.field = Some(new_field(name, attrs, in_header, line))
+    }
+    _ => fail(line, "unexpected ADX element " + name)
+  }
+}
+
+///|
+fn Decoder::end(
+  self : Decoder,
+  raw : String,
+  line : Int32,
+) -> Unit raise AdxError {
+  let name = name_part(raw)
+  match self.field {
+    Some(active) => {
+      if name != active.element {
+        fail(line, "mismatched ADIF field close")
+      }
+      let data = active.data.to_string()
+      let item_name = active.name.unwrap_or("")
+      let value = if self.scope == Header && name == "USERDEF" {
+        if !@model.valid_extension_name(data) {
+          fail(active.line, "invalid USERDEF name")
+        }
+        @model.canonical_name(data) +
+        active.constraint.map(fn(constraint) { "," + constraint }).unwrap_or("")
+      } else {
+        data
+      }
+      let field : @model.Field = {
+        name: item_name,
+        type_code: active.kind,
+        value,
+        line: active.line,
+      }
+      if self.scope == Header {
+        self.header.push(field)
+      } else {
+        if active.app is Some((program, name)) {
+          self.applications.push({
+            record: self.records.length(),
+            field: self.record.length(),
+            program,
+            name,
+          })
+        }
+        self.record.push(field)
+      }
+      self.field = None
+    }
+    None =>
+      match (self.scope, name) {
+        (Header, "HEADER") => self.scope = RootBeforeRecords
+        (Record, "RECORD") => {
+          self.records.push(self.record)
+          self.scope = Records
+        }
+        (Records, "RECORDS") => self.scope = RootAfterRecords
+        (RootAfterRecords, "ADX") => self.scope = Done
+        _ => fail(line, "unexpected ADX end element " + name)
+      }
+  }
+}
+
+///|
+fn Decoder::characters(
+  self : Decoder,
+  data : String,
+  line : Int32,
+) -> Unit raise AdxError {
+  match self.field {
+    Some(active) => {
+      if data.length() > self.limits.max_field_units - active.length {
+        fail(line, "ADX field size limit exceeded")
+      }
+      for c in data {
+        if !legal_xml_char(c) {
+          fail(line, "invalid XML character")
+        }
+      }
+      active.data.write_string(data)
+      active.length += data.length()
+    }
+    None =>
+      if !@model.is_xml_space(data) {
+        fail(line, "text is only allowed inside an ADIF field")
+      }
+  }
+}
+
+///|
+/// Reject document type declarations before the XML reader can interpret any
+/// internal subset, while ignoring the same text in comments and instructions.
+fn reject_dtd(input : String) -> Unit raise AdxError {
+  let mut index = 0
+  while index < input.length() {
+    let rest = input[index:]
+    let skip = match rest.find("<") {
+      Some(found) => found
+      None => break
+    }
+    let start = index + skip
+    let markup = input[start:]
+    let terminator = if markup.has_prefix("<!--") {
+      Some("-->")
+    } else if markup.has_prefix("<?") {
+      Some("?>")
+    } else if markup.has_prefix("<![CDATA[") {
+      Some("]]>")
+    } else {
+      if markup.has_prefix("<!DOCTYPE") {
+        fail(1, "ADX forbids XML document type declarations")
+      }
+      None
+    }
+    index = match terminator {
+      Some(end) =>
+        match markup.find(end) {
+          Some(offset) => start + offset + end.length()
+          None => input.length()
+        }
+      None => start + 1
+    }
+  }
+}
+
+///|
+/// Parse ADX while preserving both components of each application field name.
+pub fn parse_file(
+  text : String,
+  limits~ : Limits = default_limits(),
+) -> AdxFile raise AdxError {
+  if limits.max_units < 0 ||
+    limits.max_records < 0 ||
+    limits.max_fields < 0 ||
+    limits.max_field_units < 0 ||
+    text.length() > limits.max_units {
+    fail(1, "invalid limits or ADX input size limit exceeded")
+  }
+  let input = if text.has_prefix("\u{FEFF}") {
+    text[1:].to_owned()
+  } else {
+    text
+  }
+  reject_dtd(input)
+  let self : Decoder = {
+    limits,
+    header: [],
+    records: [],
+    applications: [],
+    scope: BeforeRoot,
+    record: [],
+    field: None,
+  }
+  let reader = @xml.Reader::from_string(input)
+  while true {
+    let event = reader.read_event() catch {
+      @xml.At(error~, span~) =>
+        raise InvalidAdx(span.start.line, span.start.column, error.to_string())
+    }
+    let line = event.span.start.line
+    match event.kind {
+      @xml.Start(element) => self.start(element, line)
+      @xml.Empty(element) => {
+        self.start(element, line)
+        self.end(element.name, line)
+      }
+      @xml.End(name) => self.end(name, line)
+      @xml.Text(data) => self.characters(data, line)
+      @xml.Comment(_) | @xml.PI(..) => ()
+      @xml.CData(_) => fail(line, "ADX fields require XML character data")
+      @xml.DocType(_) =>
+        fail(line, "ADX forbids XML document type declarations")
+      @xml.Decl(version~, encoding~, ..) =>
+        if version != "1.0" ||
+          encoding.map(@model.canonical_name).unwrap_or("UTF-8") != "UTF-8" {
+          fail(line, "ADX requires XML 1.0 with UTF-8")
+        }
+      @xml.Eof => break
+    }
+  }
+  if self.scope != Done {
+    fail(reader.line(), "ADX requires HEADER followed by RECORDS")
+  }
+  {
+    document: { header: self.header, records: self.records, },
+    application_names: self.applications,
+  }
+}
+
+///|
+/// Convenience view for consumers that do not re-encode ADX application names.
+pub fn parse(
+  text : String,
+  limits~ : Limits = default_limits(),
+) -> @model.Document raise AdxError {
+  parse_file(text, limits~).document
+}
