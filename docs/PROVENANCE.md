@@ -4,12 +4,12 @@ LogHarbor 由这次本地开发从规范独立实现，使用 ADIF Developers Gr
 
 ## 生态检索和功能交集
 
-2026-11-28 对 Mooncakes 的 `adif`、`amateur radio`、`ham radio`、`ADIF export` 查询以及 GitHub 的 `adif language:MoonBit`、`ham radio language:MoonBit` 仓库查询均未发现直接对应包。选择主题前还对照了 Matrix Market、RDF canonicalization、CoNLL-U、Touchstone、OpenMetrics、OTIO 和离散事件框架的同类实现。
+2026-11-28 对 Mooncakes 的 `adif`、`amateur radio`、`ham radio`、`ADIF export` 查询以及 GitHub 的 `adif language:MoonBit`、`ham radio language:MoonBit` 仓库查询均未发现直接对应包。
 
 | 对象 | 交集 | LogHarbor 需要追加验收的能力 |
 | --- | --- | --- |
 | `Milky2018/xml` | ADX 底层的 XML 事件 | 实现 ADIF 文件结构、APP 和 USERDEF 映射、跨格式损失决策 |
-| `adif-io` | 在 Python 中导入 ADI 和访问 QSO 字段 | MoonBit 同芯部署、双格式往返、歧义报告和字段级溯源 |
+| `adif-io` | 在 Python 中导入 ADI 和访问 QSO 字段 | 同一套 MoonBit 核心跨平台部署、双格式往返、歧义报告和字段级溯源 |
 | QLog | 桌面日志管理中的 ADIF 读写与日志工作流 | 把数据交换与对比做成宿主可调用的无界面库，脚本与 Wasm 使用同一核心 |
 
 检索结果是上述关键词、平台、日期的观察。以维护者的仓库作为功能对照来源。

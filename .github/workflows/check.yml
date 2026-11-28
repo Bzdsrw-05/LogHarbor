@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: hustcer/setup-moonbit@v1
+      - uses: hustcer/setup-moonbit@618b32d610fecdbe9069cefcc01b7bcdb03ede29
         with:
           version: '0.10.17+093cb8f9c'
           core-version: '0.10.17+093cb8f9c'
