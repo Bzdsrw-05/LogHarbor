@@ -301,10 +301,14 @@ fn group_kind(candidates : Array[Candidate]) -> GroupKind {
 /// Compare two ordered input logs without changing either. The tolerance is
 /// about start times only. Distinct station or submode values never match.
 /// Ambiguity is a connected component rather than a greedy one-to-one match.
+/// Supply application_name when the input format preserves qualified APP identities.
 pub fn analyze(
   left : Array[Array[@model.Field]],
   right : Array[Array[@model.Field]],
   options~ : MatchOptions = default_options(),
+  application_name~ : (InputSide, Int32, Int32) -> (String, String)? = (_, _, _) => {
+    None
+  },
 ) -> Result[Report, ReconcileError] {
   match validate_options(options, left.length(), right.length()) {
     Err(error) => return Err(error)
@@ -336,14 +340,18 @@ pub fn analyze(
       let (sources, targets, candidates) = collect_component(
         graph, index, seen_left, seen_right,
       )
-      let kind = group_kind(candidates)
-      let differences = if kind == Ambiguous {
-        []
+      let differences = if candidates.length() == 1 {
+        compare_fields(
+          left[sources[0]],
+          right[targets[0]],
+          candidates[0],
+          application_name,
+        )
       } else {
-        compare_fields(left[sources[0]], right[targets[0]])
+        []
       }
       groups.push({
-        kind,
+        kind: group_kind(candidates),
         left: sources,
         right: targets,
         candidates,

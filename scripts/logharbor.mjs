@@ -14,12 +14,13 @@ const usage = `LogHarbor · offline ADIF interchange
   logharbor stream-export INPUT OUTPUT [same filters as scan]
   logharbor archive INPUT [OUTPUT | --preview] [--from YYYYMMDD] [--through YYYYMMDD]
                     [--station STATIONS] [--call-prefix PREFIXES] [--band BANDS] [--mode MODES]
-                    [--allow FIELDS] [--drop FIELDS] [--group year|station|band|mode] [--report PATH]
+                    [--allow FIELDS] [--drop FIELDS] [--allow-field NAME ...] [--drop-field NAME ...]
+                    [--group year|station|band|mode] [--report PATH]
 
 File extensions choose the format. .adi and .adif select ADI, .adx selects ADX.
 Output and report files must be new paths. Record indices in JSON are zero-based.`;
 
-function argumentsFor(argv, { flags = [], values = [] } = {}) {
+function argumentsFor(argv, { flags = [], values = [], repeatable = [] } = {}) {
   const positional = [];
   const options = new Map();
   for (let offset = 0; offset < argv.length; offset += 1) {
@@ -36,11 +37,12 @@ function argumentsFor(argv, { flags = [], values = [] } = {}) {
       options.set(arg, true);
       continue;
     }
-    if (!values.includes(arg) || offset + 1 >= argv.length || argv[offset + 1].startsWith('--')) {
+    const repeats = repeatable.includes(arg);
+    if ((!repeats && !values.includes(arg)) || offset + 1 >= argv.length || argv[offset + 1].startsWith('--')) {
       throw new Error(`invalid option ${arg}`);
     }
     offset += 1;
-    if (arg === '--program') {
+    if (repeats) {
       options.set(arg, [...(options.get(arg) ?? []), argv[offset]]);
     } else {
       if (options.has(arg)) throw new Error(`repeated option ${arg}`);
@@ -82,6 +84,11 @@ function streamOptions(options) {
   return { size: Number(size), filters };
 }
 
+function archiveFields(options, listOption, fieldOption) {
+  const list = options.get(listOption);
+  return [...(list ? list.split(',') : []), ...(options.get(fieldOption) ?? [])];
+}
+
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   if (command === '--help' || command === 'help' || command === undefined) {
@@ -107,7 +114,7 @@ async function main() {
       break;
     }
     case 'convert': {
-      const { positional, options } = argumentsFor(rest, { flags: ['--allow-flat-app'], values: ['--policy', '--program', '--report'] });
+      const { positional, options } = argumentsFor(rest, { flags: ['--allow-flat-app'], values: ['--policy', '--report'], repeatable: ['--program'] });
       requireCount(positional, 2);
       const [input, output] = positional;
       result = JSON.parse(core.convert_log(
@@ -175,15 +182,22 @@ async function main() {
       break;
     }
     case 'archive': {
-      const filters = ['--from', '--through', '--station', '--call-prefix', '--band', '--mode', '--allow', '--drop', '--group'];
-      const { positional, options } = argumentsFor(rest, { flags: ['--preview'], values: [...filters, '--report'] });
+      const filters = ['--from', '--through', '--station', '--call-prefix', '--band', '--mode'];
+      const { positional, options } = argumentsFor(rest, {
+        flags: ['--preview'],
+        values: [...filters, '--allow', '--drop', '--group', '--report'],
+        repeatable: ['--allow-field', '--drop-field'],
+      });
       const preview = options.has('--preview');
       requireCount(positional, preview ? 1 : 2);
       if (preview && options.has('--report')) throw new Error('preview writes its report to standard output');
       const [input, output] = positional;
       result = JSON.parse(core.archive_log(
         fileText(input), fileFormat(input), preview ? '' : fileFormat(output),
-        ...filters.map((filter) => options.get(filter) ?? ''), preview,
+        ...filters.map((filter) => options.get(filter) ?? ''),
+        archiveFields(options, '--allow', '--allow-field'),
+        archiveFields(options, '--drop', '--drop-field'),
+        options.get('--group') ?? '', preview,
       ));
       if (result.success) {
         if (preview) delete result.output;

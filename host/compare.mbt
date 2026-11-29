@@ -13,6 +13,35 @@ fn maybe_field(field : @model.Field?) -> Json {
 }
 
 ///|
+fn candidate_json(candidate : @reconcile.Candidate) -> Json {
+  let review : Array[String] = []
+  let conflicts : Array[Json] = []
+  for reason in candidate.review_reasons {
+    match reason {
+      @reconcile.ApplicationIdentityConflict(field, left, right) => {
+        review.push("ApplicationIdentityConflict")
+        conflicts.push({
+          "field": field,
+          "left": { "program": left.0, "name": left.1 },
+          "right": { "program": right.0, "name": right.1 },
+        })
+      }
+      _ => review.push(@debug.to_string(reason))
+    }
+  }
+  let value : Map[String, Json] = Map([
+    ("left", Json(candidate.left)),
+    ("right", Json(candidate.right)),
+    ("gap_seconds", Json(candidate.gap_seconds)),
+    ("review", Json::array(review.map(text => Json(text)))),
+  ])
+  if !conflicts.is_empty() {
+    value["application_conflicts"] = Json::array(conflicts)
+  }
+  Json::object(value)
+}
+
+///|
 fn report_json(report : @reconcile.Report) -> Json {
   {
     "success": true,
@@ -36,18 +65,7 @@ fn report_json(report : @reconcile.Report) -> Json {
           "kind": @debug.to_string(group.kind),
           "left": group.left,
           "right": group.right,
-          "candidates": Json::array(
-            group.candidates.map(fn(candidate) {
-              {
-                "left": candidate.left,
-                "right": candidate.right,
-                "gap_seconds": candidate.gap_seconds,
-                "review": candidate.review_reasons.map(fn(reason) {
-                  @debug.to_string(reason)
-                }),
-              }
-            }),
-          ),
+          "candidates": Json::array(group.candidates.map(candidate_json)),
           "differences": Json::array(
             group.differences.map(fn(change) {
               {
@@ -73,22 +91,20 @@ pub fn compare_logs(
   tolerance_seconds : Int32,
 ) -> String {
   let response : Json = try {
-    let left_document = decode(left, left_format)
-    let right_document = decode(right, right_format)
     let options : @reconcile.MatchOptions = {
       ..@reconcile.default_options(),
       tolerance_seconds,
     }
-    match
-      @reconcile.analyze(
-        left_document.records,
-        right_document.records,
+    report_json(
+      @ledger.compare_files(
+        decode_file(left, left_format),
+        decode_file(right, right_format),
         options~,
-      ) {
-      Ok(report) => report_json(report)
-      Err(error) => { "success": false, "message": @debug.to_string(error) }
-    }
+      ),
+    )
   } catch {
+    @ledger.ReconcileFailed(error) =>
+      { "success": false, "message": @debug.to_string(error) }
     error => error_json(error)
   }
   response.stringify()

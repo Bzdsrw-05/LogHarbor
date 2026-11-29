@@ -76,6 +76,7 @@ pub(all) enum ReviewReason {
   MinutePrecision
   StationUnknown
   SubmodeUnknown
+  ApplicationIdentityConflict(String, (String, String), (String, String))
 } derive(Debug, Eq)
 
 ///|

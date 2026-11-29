@@ -43,6 +43,40 @@ fn setup_mapping(
 }
 
 ///|
+fn application_names(
+  left : MappedSource,
+  right : MappedSource,
+) -> (@reconcile.InputSide, Int32, Int32) -> (String, String)? {
+  (side, record, field) => {
+    let source = if side == Left { left } else { right }
+    source.applications
+    .get((record, field))
+    .map(name => (name.program, name.name))
+  }
+}
+
+///|
+/// Compare two logs using their original ADX APP program and field names.
+pub fn compare_files(
+  left : @adx.AdxFile,
+  right : @adx.AdxFile,
+  options~ : @reconcile.MatchOptions = @reconcile.default_options(),
+) -> @reconcile.Report raise LedgerError {
+  let lhs = setup_mapping(left, Left)
+  let rhs = setup_mapping(right, Right)
+  match
+    @reconcile.analyze(
+      left.document.records,
+      right.document.records,
+      options~,
+      application_name=application_names(lhs, rhs),
+    ) {
+    Ok(report) => report
+    Err(error) => raise ReconcileFailed(error)
+  }
+}
+
+///|
 fn append_app_names(
   mappings : Array[@adx.ApplicationName],
   left : MappedSource,
@@ -102,6 +136,7 @@ pub fn merge_files(
       right.document.records,
       options~,
       policy~,
+      application_name=application_names(lhs, rhs),
     ) {
     Ok(merged) => merged
     Err(error) => raise ReconcileFailed(error)

@@ -17,6 +17,15 @@ fn tokens(value : String) -> Array[String] {
 }
 
 ///|
+#external
+type ArchiveFields
+
+///|
+/// The JavaScript host also accepts its original comma-delimited argument.
+extern "js" fn archive_fields(fields : ArchiveFields) -> FixedArray[String] =
+  #| (fields) => Array.isArray(fields) ? fields : fields === '' ? [] : fields.split(',')
+
+///|
 pub fn archive_log(
   input : String,
   format : String,
@@ -27,8 +36,8 @@ pub fn archive_log(
   prefix : String,
   bands : String,
   modes : String,
-  keep : String,
-  drop : String,
+  keep : ArchiveFields,
+  drop : ArchiveFields,
   by : String,
   preview_only : Bool,
 ) -> String {
@@ -42,9 +51,14 @@ pub fn archive_log(
       bands: tokens(bands),
       modes: tokens(modes),
     }
+    let allowed_fields : Array[String] = archive_fields(keep).iter().collect()
     let redaction : @curate.Redaction = {
-      allow_fields: selection_value(keep).map(tokens),
-      drop_fields: tokens(drop),
+      allow_fields: if allowed_fields.is_empty() {
+        None
+      } else {
+        Some(allowed_fields)
+      },
+      drop_fields: archive_fields(drop).iter().collect(),
       drop_unused_definitions: true,
     }
     let group_by : @curate.GroupBy = match by {

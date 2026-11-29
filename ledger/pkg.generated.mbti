@@ -9,6 +9,8 @@ import {
 }
 
 // Values
+pub fn compare_files(@adx.AdxFile, @adx.AdxFile, options? : @reconcile.MatchOptions) -> @reconcile.Report raise LedgerError
+
 pub fn merge_files(@adx.AdxFile, @adx.AdxFile, options? : @reconcile.MatchOptions, policy? : @reconcile.MergePolicy) -> LedgerMerge raise LedgerError
 
 // Errors

@@ -52,24 +52,52 @@ fn fields_equivalent(
 fn compare_fields(
   left : Array[@model.Field],
   right : Array[@model.Field],
+  candidate : Candidate,
+  application_name : (InputSide, Int32, Int32) -> (String, String)?,
 ) -> Array[FieldDifference] {
   let left_fields = field_map(left)
-  let right_fields = field_map(right)
+  let right_offsets : Map[String, Int32] = Map([])
+  for offset, field in right {
+    right_offsets[@model.canonical_name(field.name)] = offset
+  }
   let result : Array[FieldDifference] = []
-  for field in left {
+  for offset, field in left {
     let name = @model.canonical_name(field.name)
-    match right_fields.get(name) {
+    match right_offsets.get(name) {
       None =>
         result.push({ name, kind: LeftOnly, left: Some(field), right: None, })
-      Some(other) =>
-        if field.value != other.value || field.type_code != other.type_code {
-          let kind = if fields_equivalent(name, field, other) {
+      Some(right_offset) => {
+        let other = right[right_offset]
+        let identity_conflict = match
+          (
+            application_name(Left, candidate.left, offset),
+            application_name(Right, candidate.right, right_offset),
+          ) {
+          (Some(left_name), Some(right_name)) if @model.canonical_name(
+              left_name.0,
+            ) !=
+            @model.canonical_name(right_name.0) ||
+            @model.canonical_name(left_name.1) !=
+            @model.canonical_name(right_name.1) => {
+            candidate.review_reasons.push(
+              ApplicationIdentityConflict(name, left_name, right_name),
+            )
+            true
+          }
+          _ => false
+        }
+        if identity_conflict ||
+          field.value != other.value ||
+          field.type_code != other.type_code {
+          let kind = if !identity_conflict &&
+            fields_equivalent(name, field, other) {
             Equivalent
           } else {
             Conflict
           }
           result.push({ name, kind, left: Some(field), right: Some(other), })
         }
+      }
     }
   }
   for field in right {
@@ -198,14 +226,18 @@ fn decide(
 /// Import the second log into the first. Left records remain in input order,
 /// matched incoming fields are added to their corresponding left record, and
 /// all unmerged incoming records are appended in incoming order. Review and
-/// ambiguous groups are always retained intact.
+/// ambiguous groups are always retained intact. A qualified APP identity
+/// conflict requires review even under a preference policy.
 pub fn merge(
   left : Array[Array[@model.Field]],
   right : Array[Array[@model.Field]],
   options~ : MatchOptions = default_options(),
   policy~ : MergePolicy = PreserveBoth,
+  application_name~ : (InputSide, Int32, Int32) -> (String, String)? = (_, _, _) => {
+    None
+  },
 ) -> Result[MergeResult, ReconcileError] {
-  let report = match analyze(left, right, options~) {
+  let report = match analyze(left, right, options~, application_name~) {
     Ok(report) => report
     Err(error) => return Err(error)
   }

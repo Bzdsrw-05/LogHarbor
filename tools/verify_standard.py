@@ -120,7 +120,7 @@ def check_adx(path, canonical, schemas):
     return sum(len(row) for row in reference_records)
 
 
-def check_adi(path, canonical):
+def check_adi(path, canonical, schemas):
     reference = run_cli("inspect", path, "--detail")
     assert reference["record_count"] == OFFICIAL_QSOS, reference.get("record_count")
     validation = run_cli("validate", path)
@@ -129,6 +129,21 @@ def check_adi(path, canonical):
     reencoded = run_cli("inspect", canonical, "--detail")
     assert fields(reencoded["header"]) == fields(reference["header"])
     assert [fields(row) for row in reencoded["records"]] == [fields(row) for row in reference["records"]]
+
+    migrated = canonical.with_name("mapped-adi.adx")
+    converted = run_cli("convert", path, migrated, "--program", "Other")
+    assert not converted["changes"], converted
+    tree = xml(migrated)
+    for schema in schemas:
+        schema.assertValid(tree)
+    migrated_header, migrated_values = expected_xml(tree)
+    assert [(f["name"], f["value"]) for f in reference["header"]] == [
+        (name, value) for name, _, value in migrated_header
+    ]
+    for index, (expected, actual) in enumerate(zip(reference["records"], migrated_values, strict=True)):
+        assert [(f["name"], f["value"]) for f in expected] == [
+            (name, value) for name, _, value in actual
+        ], f"mapped ADI-to-ADX field or value mismatch on record {index}"
     return sum(len(row) for row in reference["records"])
 
 
@@ -194,6 +209,69 @@ def check_extension_boundaries(directory, strict_schema):
     loss = run_cli("convert", original, directory / "unsupported-name.adi", code=2)
     assert "forbidden" in loss["message"], loss
 
+    field_name = "APP_CO: TOOL_MONITOR, NOTE"
+    archived = directory / "archive-qualified.adx"
+    removed = run_cli("archive", original, archived, "--drop-field", field_name)
+    assert {"field": field_name, "removed": 1} in removed["redacted_fields"], removed
+    strict_schema.assertValid(xml(archived))
+    assert xml(archived).find(".//APP") is None
+
+    retained = directory / "archive-qualified-allowed.adx"
+    run_cli("archive", original, retained, "--allow-field", "CALL", "--allow-field", field_name)
+    strict_schema.assertValid(xml(retained))
+    assert xml(retained).find(".//APP").attrib["FIELDNAME"] == "MONITOR, NOTE"
+
+
+def check_app_identity_collision(directory, strict_schema):
+    def write_log(path, program, field):
+        path.write_text(
+            '<ADX><HEADER/><RECORDS><RECORD>'
+            '<QSO_DATE>20261128</QSO_DATE><TIME_ON>120000</TIME_ON>'
+            '<CALL>W1AW</CALL><STATION_CALLSIGN>W1ABC</STATION_CALLSIGN>'
+            '<MODE>SSB</MODE><BAND>20m</BAND>'
+            f'<APP PROGRAMID="{program}" FIELDNAME="{field}" TYPE="S">same value</APP>'
+            '</RECORD></RECORDS></ADX>',
+            encoding="utf-8",
+        )
+        strict_schema.assertValid(xml(path))
+
+    left = directory / "collision-left.adx"
+    right = directory / "collision-right.adx"
+    write_log(left, "FIELD_LOG", "NOTE")
+    write_log(right, "FIELD", "LOG_NOTE")
+    comparison = run_cli("compare", left, right)
+    group, = comparison["groups"]
+    assert group["kind"] == "Review", group
+    candidate = group["candidates"][0]
+    assert "ApplicationIdentityConflict" in candidate["review"], group
+    assert candidate["application_conflicts"] == [{
+        "field": "APP_FIELD_LOG_NOTE",
+        "left": {"program": "FIELD_LOG", "name": "NOTE"},
+        "right": {"program": "FIELD", "name": "LOG_NOTE"},
+    }], candidate
+    assert any(d["field"] == "APP_FIELD_LOG_NOTE" and d["kind"] == "Conflict"
+               for d in group["differences"]), group
+
+    for policy in ("preserve", "left", "right"):
+        merged = directory / f"collision-merged-{policy}.adx"
+        report = directory / f"collision-report-{policy}.json"
+        result = run_cli("merge", left, right, merged, "--merge", policy, "--report", report)
+        assert result["output_records"] == 2, result
+        copy = xml(merged)
+        strict_schema.assertValid(copy)
+        assert [(item.get("PROGRAMID"), item.get("FIELDNAME")) for item in copy.findall(".//APP")] == [
+            ("FIELD_LOG", "NOTE"), ("FIELD", "LOG_NOTE"),
+        ]
+        details = json.loads(report.read_text(encoding="utf-8"))
+        assert details["decisions"][0]["kind"] == "KeptForReview", details
+        assert [item["sources"][0]["side"] for item in details["provenance"]] == ["Left", "Right"]
+
+    same = run_cli(
+        "merge", left, left, directory / "same-app-merged.adx",
+        "--report", directory / "same-app-report.json",
+    )
+    assert same["output_records"] == 1, same
+
 
 def check_streaming(path, directory):
     a = run_cli("scan", path, "--band", "20m", "--chunk", 71)
@@ -253,10 +331,11 @@ def main():
                 path.write_bytes(resources.read("318/tests/" + fixture))
                 fixtures[suffix] = path
         adx_fields = check_adx(fixtures["adx"], directory / "canonical.adx", schemas)
-        adi_fields = check_adi(fixtures["adi"], directory / "canonical.adi")
+        adi_fields = check_adi(fixtures["adi"], directory / "canonical.adi", schemas)
         check_workflows(directory, schemas[0])
         check_streaming(fixtures["adi"], directory)
         check_extension_boundaries(directory, schemas[0])
+        check_app_identity_collision(directory, schemas[0])
         if args.adi_oracle:
             command = [sys.executable, str(ROOT / "tools" / "test_adi_oracle.py"), str(fixtures["adi"])]
             if args.oracle_path:
@@ -264,6 +343,7 @@ def main():
             subprocess.run(command, check=True, timeout=60)
     print(f"official ADI: {OFFICIAL_QSOS} QSOs, {adi_fields} field values; paired round trip")
     print(f"official ADX: {OFFICIAL_QSOS} QSOs, {adx_fields} field values; libxml2 + two ADX schemas")
+    print("mapped official ADI -> ADX: 6202 records checked via libxml2 and both schemas")
     print("workflows: migration, international text rejection, club merge, provenance and archive redaction")
     print("streaming: 71/65536-byte scans agree, selective export verified, truncation rolls back")
 
